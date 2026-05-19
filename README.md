@@ -1,4 +1,4 @@
-# Caro AI: Dual-View Comparison Engine
+# Caro AI
 
 Dự án xây dựng trò chơi cờ Caro (Gomoku) kích thước $9 \times 9$, thắng khi đạt 4 quân liên tiếp (không chặn hai đầu), hỗ trợ giao diện so sánh song song thời gian thực (Dual-View) giữa hai thuật toán tìm kiếm đối kháng: **Minimax** truyền thống và **Alpha-Beta Pruning**.
 
@@ -17,7 +17,6 @@ Dự án được viết hoàn toàn bằng **Python**, sử dụng thư viện 
 │   ├── ui.py            # Quản lý giao diện đồ họa Pygame (Menu, Dual-View, Benchmark)
 │   ├── config.py        # Các cấu hình hệ thống (kích thước ô cờ, độ sâu tìm kiếm, ký hiệu)
 │   └── benchmark.py     # Script chạy kiểm thử tự động trên 5 kịch bản thiết lập sẵn
-├── mssv1_mssv2_mssv3_Report.md # Báo cáo kỹ thuật dự án (Markdown)
 ├── requirements.txt     # Danh sách thư viện phụ thuộc
 └── README.md            # Tài liệu hướng dẫn sử dụng dự án (File này)
 ```
