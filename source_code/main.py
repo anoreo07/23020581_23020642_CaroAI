@@ -1,4 +1,6 @@
 import sys
+import os
+import time
 import pygame
 import math
 from game import Board
@@ -6,7 +8,7 @@ from ai import get_ai_move
 from ui import (
     init_pygame, get_fonts, get_cell_from_click,
     draw_menu, draw_game, draw_benchmark, Button,
-    ACCENT_COLOR, ACCENT_HOVER, BUTTON_BG, BUTTON_HOVER, TEXT_WHITE, GREEN_TEXT
+    ACCENT_COLOR, ACCENT_HOVER, BUTTON_BG, BUTTON_HOVER, TEXT_WHITE
 )
 from config import HUMAN, AI, EMPTY, SEARCH_DEPTH
 
@@ -16,19 +18,16 @@ def main():
     font_body = fonts[2]
     font_header = fonts[1]
 
-    # Game state variables
     game_state = "MENU"
     depth = SEARCH_DEPTH
+    ai_turn_pending = False
 
-    # Create two board instances
     board_mm = Board()
     board_ab = Board()
 
-    # Trackers for current step statistics
     stats_mm = {'nodes': 0, 'score': 0, 'time': 0.0}
     stats_ab = {'nodes': 0, 'score': 0, 'time': 0.0}
 
-    # Cumulative session stats for the Benchmark view
     results = {
         'winner': None,
         'mm_nodes': 0,
@@ -39,13 +38,11 @@ def main():
         'ab_moves': 0
     }
 
-    # Tracking mouse hovers on grid
     hovered_cell_mm = None
     hovered_cell_ab = None
 
-    # Helper function to reset all game variables
     def reset_game():
-        nonlocal board_mm, board_ab, stats_mm, stats_ab, results, hovered_cell_mm, hovered_cell_ab
+        nonlocal board_mm, board_ab, stats_mm, stats_ab, results, hovered_cell_mm, hovered_cell_ab, ai_turn_pending
         board_mm = Board()
         board_ab = Board()
         stats_mm = {'nodes': 0, 'score': 0, 'time': 0.0}
@@ -61,33 +58,29 @@ def main():
         }
         hovered_cell_mm = None
         hovered_cell_ab = None
+        ai_turn_pending = False
 
-    # Construct UI Buttons
-    # Menu Screen Buttons
     menu_buttons = [
         Button(425, 380, 250, 50, "PLAY GAME", ACCENT_COLOR, ACCENT_HOVER, TEXT_WHITE, font_header, "PLAY"),
         Button(425, 450, 250, 50, "EXIT", BUTTON_BG, BUTTON_HOVER, TEXT_WHITE, font_header, "EXIT")
     ]
 
-    # Game Screen Buttons
     game_buttons = [
         Button(50, 685, 130, 40, "RESET", BUTTON_BG, BUTTON_HOVER, TEXT_WHITE, font_body, "RESET"),
         Button(200, 685, 130, 40, "UNDO", BUTTON_BG, BUTTON_HOVER, TEXT_WHITE, font_body, "UNDO"),
+        Button(350, 685, 130, 40, "AI MOVE", BUTTON_BG, BUTTON_HOVER, TEXT_WHITE, font_body, "AI_MOVE"),
         
-        # Depth Selection Buttons
         Button(760, 30, 35, 30, "1", BUTTON_BG, ACCENT_COLOR, TEXT_WHITE, font_body, "D1"),
         Button(805, 30, 35, 30, "2", BUTTON_BG, ACCENT_COLOR, TEXT_WHITE, font_body, "D2"),
         Button(850, 30, 35, 30, "3", BUTTON_BG, ACCENT_COLOR, TEXT_WHITE, font_body, "D3"),
         Button(895, 30, 35, 30, "4", BUTTON_BG, ACCENT_COLOR, TEXT_WHITE, font_body, "D4"),
     ]
 
-    # Benchmark Screen Buttons
     bench_buttons = [
         Button(310, 620, 220, 50, "PLAY AGAIN", ACCENT_COLOR, ACCENT_HOVER, TEXT_WHITE, font_header, "PLAY_AGAIN"),
         Button(570, 620, 220, 50, "MAIN MENU", BUTTON_BG, BUTTON_HOVER, TEXT_WHITE, font_header, "MAIN_MENU")
     ]
 
-    # Helper function to highlight selected depth
     def update_depth_buttons():
         for btn in game_buttons:
             if btn.action_id.startswith("D"):
@@ -107,25 +100,42 @@ def main():
     while running:
         pos = pygame.mouse.get_pos()
 
-        # Handle Event loop
+        for btn in game_buttons:
+            if btn.action_id == "AI_MOVE":
+                if ai_turn_pending:
+                    btn.bg_color = (34, 197, 94)
+                    btn.hover_color = (22, 163, 74)
+                else:
+                    btn.bg_color = BUTTON_BG
+                    btn.hover_color = BUTTON_HOVER
+
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
                 break
 
+            elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_s:
+                    os.makedirs("screenshots", exist_ok=True)
+                    filename = f"screenshots/screenshot_{int(time.time())}.png"
+                    pygame.image.save(screen, filename)
+                    print(f"Captured screenshot: {filename}")
+
             elif event.type == pygame.MOUSEMOTION:
-                # Update button hover states based on cursor pos
                 if game_state == "MENU":
                     for btn in menu_buttons:
                         btn.check_hover(pos)
                 elif game_state == "GAME":
                     for btn in game_buttons:
                         btn.check_hover(pos)
-                    # Update grid hover highlighting
-                    board_type, cell = get_cell_from_click(pos)
-                    if cell:
-                        hovered_cell_mm = cell
-                        hovered_cell_ab = cell
+                    if not ai_turn_pending:
+                        board_type, cell = get_cell_from_click(pos)
+                        if cell:
+                            hovered_cell_mm = cell
+                            hovered_cell_ab = cell
+                        else:
+                            hovered_cell_mm = None
+                            hovered_cell_ab = None
                     else:
                         hovered_cell_mm = None
                         hovered_cell_ab = None
@@ -145,7 +155,6 @@ def main():
                                 break
 
                 elif game_state == "GAME":
-                    # Check UI control button clicks
                     clicked_control = False
                     for btn in game_buttons:
                         if btn.handle_click(pos):
@@ -153,70 +162,65 @@ def main():
                             if btn.action_id == "RESET":
                                 reset_game()
                             elif btn.action_id == "UNDO":
-                                # Undo human move & AI move for both boards
-                                board_mm.undo()
-                                board_mm.undo()
-                                board_ab.undo()
-                                board_ab.undo()
-                                # Reset metrics from the UI stats panel (not benchmark stats)
+                                if ai_turn_pending:
+                                    board_mm.undo()
+                                    board_ab.undo()
+                                    ai_turn_pending = False
+                                else:
+                                    board_mm.undo()
+                                    board_mm.undo()
+                                    board_ab.undo()
+                                    board_ab.undo()
                                 stats_mm = {'nodes': 0, 'score': 0, 'time': 0.0}
                                 stats_ab = {'nodes': 0, 'score': 0, 'time': 0.0}
+                            elif btn.action_id == "AI_MOVE":
+                                if ai_turn_pending:
+                                    draw_game(screen, board_mm, board_ab, stats_mm, stats_ab, game_buttons, depth, None, None)
+                                    
+                                    move_mm, score_mm, nodes_mm, time_mm = get_ai_move(board_mm, use_ab=False, depth=depth)
+                                    move_ab, score_ab, nodes_ab, time_ab = get_ai_move(board_ab, use_ab=True, depth=depth)
+
+                                    if move_mm:
+                                        board_mm.place(move_mm, AI)
+                                    if move_ab:
+                                        board_ab.place(move_ab, AI)
+
+                                    stats_mm = {'nodes': nodes_mm, 'score': score_mm, 'time': time_mm}
+                                    stats_ab = {'nodes': nodes_ab, 'score': score_ab, 'time': time_ab}
+
+                                    results['mm_nodes'] += nodes_mm
+                                    results['mm_time'] += time_mm
+                                    results['mm_moves'] += 1
+                                    
+                                    results['ab_nodes'] += nodes_ab
+                                    results['ab_time'] += time_ab
+                                    results['ab_moves'] += 1
+
+                                    ai_turn_pending = False
+
+                                    if board_mm.is_terminal():
+                                        draw_game(screen, board_mm, board_ab, stats_mm, stats_ab, game_buttons, depth, None, None)
+                                        pygame.time.wait(1000)
+                                        results['winner'] = board_mm.check_winner() or EMPTY
+                                        game_state = "BENCHMARK"
                             elif btn.action_id.startswith("D"):
                                 depth = int(btn.action_id[1])
                                 update_depth_buttons()
                             break
 
-                    # If not clicking UI controls, check board clicks
-                    if not clicked_control:
+                    if not clicked_control and not ai_turn_pending:
                         board_type, cell = get_cell_from_click(pos)
                         if cell:
-                            # Verify cell is empty on both boards
                             if board_mm.grid[cell[0], cell[1]] == EMPTY:
-                                # 1. Human makes a move
                                 board_mm.place(cell, HUMAN)
                                 board_ab.place(cell, HUMAN)
                                 
-                                # Check if human win or draw
                                 if board_mm.is_terminal():
                                     results['winner'] = board_mm.check_winner() or EMPTY
                                     game_state = "BENCHMARK"
                                     continue
-
-                                # Draw temporary loading state
-                                draw_game(screen, board_mm, board_ab, stats_mm, stats_ab, game_buttons, depth, None, None)
                                 
-                                # 2. Run AI algorithms
-                                # Run Minimax
-                                move_mm, score_mm, nodes_mm, time_mm = get_ai_move(board_mm, use_ab=False, depth=depth)
-                                # Run Alpha-Beta
-                                move_ab, score_ab, nodes_ab, time_ab = get_ai_move(board_ab, use_ab=True, depth=depth)
-
-                                # Apply AI Moves
-                                if move_mm:
-                                    board_mm.place(move_mm, AI)
-                                if move_ab:
-                                    board_ab.place(move_ab, AI)
-
-                                # Update step stats panel
-                                stats_mm = {'nodes': nodes_mm, 'score': score_mm, 'time': time_mm}
-                                stats_ab = {'nodes': nodes_ab, 'score': score_ab, 'time': time_ab}
-
-                                # Accumulate benchmark records
-                                results['mm_nodes'] += nodes_mm
-                                results['mm_time'] += time_mm
-                                results['mm_moves'] += 1
-                                
-                                results['ab_nodes'] += nodes_ab
-                                results['ab_time'] += time_ab
-                                results['ab_moves'] += 1
-
-                                # Check terminal state
-                                if board_mm.is_terminal():
-                                    # Wait a bit so user sees the last AI move before transition
-                                    draw_game(screen, board_mm, board_ab, stats_mm, stats_ab, game_buttons, depth, None, None)
-                                    pygame.time.wait(1000)
-                                    results['winner'] = board_mm.check_winner() or EMPTY
-                                    game_state = "BENCHMARK"
+                                ai_turn_pending = True
 
                 elif game_state == "BENCHMARK":
                     for btn in bench_buttons:
@@ -228,7 +232,6 @@ def main():
                                 game_state = "MENU"
                             break
 
-        # Render corresponding game state screens
         if game_state == "MENU":
             draw_menu(screen, menu_buttons)
         elif game_state == "GAME":

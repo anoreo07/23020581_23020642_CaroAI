@@ -8,13 +8,11 @@ def evaluate(board):
     score = 0
     grid = board.grid
     
-    # Directions to scan: horizontal, vertical, diag, anti-diag
     directions = [(0, 1), (1, 0), (1, 1), (1, -1)]
     
     for r in range(BOARD_SIZE):
         for c in range(BOARD_SIZE):
             for dr, dc in directions:
-                # Get a window of WIN_LENGTH cells
                 window = []
                 valid_window = True
                 for i in range(WIN_LENGTH):
@@ -28,7 +26,6 @@ def evaluate(board):
                 if not valid_window:
                     continue
                 
-                # Count pieces in window
                 ai_count = window.count(AI)
                 human_count = window.count(HUMAN)
                 empty_count = window.count(EMPTY)

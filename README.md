@@ -1,4 +1,4 @@
-# Caro AI - Đồ Án Cơ Sở Trí Tuệ Nhân Tạo
+# Caro AI
 
 Đây là mã nguồn trò chơi cờ Caro (9x9, thắng bằng 4 quân liên tiếp) tích hợp giao diện so sánh trực quan thời gian thực (Dual-View Comparison UI) giữa thuật toán **Minimax** và **Alpha-Beta Pruning**.
 
@@ -49,7 +49,8 @@ Chương trình sẽ hoạt động qua 3 màn hình trạng thái (State Machin
     *   *Score*: Điểm đánh giá thế cờ hiện tại.
 *   **Thanh điều khiển phía dưới**:
     *   **RESET**: Làm mới trò chơi, thiết lập lại trạng thái 2 bàn cờ từ đầu.
-    *   **UNDO**: Quay lại 1 lượt chơi (hoàn tác cả nước đi của người và máy trên cả 2 bàn cờ).
+    *   **UNDO**: Quay lại 1 lượt chơi. Nếu AI chưa đi, hoàn tác 1 nước đi của người; nếu AI đã đi, hoàn tác cả 2 nước đi của người và máy trên cả 2 bàn cờ.
+    *   **AI MOVE (Nút màu xanh lá cây)**: Kích hoạt nước đi của máy. Sau khi người chơi đánh quân X, AI sẽ chưa đi ngay mà nút **AI MOVE** sẽ sáng màu xanh lá cây tươi. Chỉ khi bạn nhấn vào nút này, AI mới tính toán và thực hiện nước đi O phản hồi trên cả 2 bàn cờ.
     *   **Search Depth (1 - 4)**: Nhấn các nút số `1`, `2`, `3`, `4` để thay đổi độ sâu tìm kiếm trực tiếp.
 
 ### C. Màn hình Benchmark kết quả (Benchmark Screen)
